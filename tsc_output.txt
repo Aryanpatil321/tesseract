@@ -1,0 +1,3 @@
+app/chat/page.tsx(9,5): error TS6133: 'WifiOff' is declared but its value is never read.
+app/chat/page.tsx(238,49): error TS6133: 'idx' is declared but its value is never read.
+app/onboarding/page.tsx(33,77): error TS6133: 'isSyncing' is declared but its value is never read.
