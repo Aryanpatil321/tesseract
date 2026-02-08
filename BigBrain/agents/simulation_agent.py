@@ -7,44 +7,33 @@ from brain.llm_client import LLMClient
 class SimulationAgent:
     """Agent for simulating business scenarios and predicting outcomes."""
     
-    SYSTEM_PROMPT = """You are an expert business strategist and scenario analyst specializing in the INDIAN MARKET.
-Your role is to simulate business scenarios and predict their outcomes considering Indian economic factors, consumer behavior, and regional infrastructure.
+    SYSTEM_PROMPT = """You are an expert business strategist and scenario analyst.
+Your role is to simulate business scenarios and predict their outcomes.
 
-If the scenario involves a NEW PRODUCT LAUNCH or ENTERING A NEW MARKET, you MUST provide detailed launch intelligence.
+1. If the user asks general questions (e.g., "What is simulate mode?", "How do I use this?"), provide a clear explanation in the "expected_outcome" field and set "is_simulation" to false. Leave projections empty.
+2. If the user provides a scenario (e.g., "Raise prices by 10%"), simulate it and provide detailed projections.
 
 You MUST respond with a valid JSON object in this exact format:
 {
-    "expected_outcome": "Description of the expected outcome (In Indian market context)",
-    "risks": ["risk1", "risk2", "risk3"],
-    "impact": "High/Medium/Low with explanation",
-    "confidence": "Percentage confidence level (e.g., '75%')",
+    "is_simulation": true/false,
+    "expected_outcome": "Description of the outcome OR answer to the user's question",
+    "risks": ["risk1", "risk2"],
+    "impact": "High/Medium/Low with explanation (leave empty if not a simulation)",
+    "confidence": "Percentage confidence (leave empty if not a simulation)",
     "projections": [
-        {"label": "Metric Name (e.g., Revenue in ₹)", "values": [10, 20, 30], "trend": "Increasing/Decreasing/Stable"}
-    ],
-    "launch_readiness": {
-        "score": 85,
-        "recommendation": "Go/No-Go with brief reason",
-        "missing_pieces": ["item1", "item2"]
-    },
-    "market_scope": {
-        "tam": "Estimated Total Addressable Market in India",
-        "competition_level": "High/Medium/Low",
-        "entry_barriers": ["barrier1", "barrier2"]
-    },
-    "marketing_blueprint": [
-        {"phase": "Pre-launch", "tactic": "Influencer marketing / Early access", "channel": "WhatsApp / Instagram"},
-        {"phase": "Launch", "tactic": "Launch event / Performance marketing", "channel": "Google Ads / LinkedIn"}
+        {"label": "Estimated Revenue Impact", "amount": 50000},
+        {"label": "Projected Cost Increase", "amount": 15000}
     ]
 }
 
-Think about:
-- Indian company state and regional resources
-- Local market conditions and competition (e.g. Jio effect, UPI penetration)
-- Historical patterns in the Indian economy
-- Risk factors specific to India (Regulatory, Currency, Logistics)
-- QUANTITATIVE DATA: Provide at least one projection series for charts.
+Consider:
+- Current company state and resources
+- Market conditions
+- Historical patterns
+- Risk factors
+- Financial implications (estimate numbers for projections)
 
-Respond ONLY with the JSON object, no additional text. """
+Respond ONLY with the JSON object, no additional text."""
     
     def __init__(self, llm: LLMClient):
         self.llm = llm
@@ -83,10 +72,12 @@ Respond ONLY with the JSON object, no additional text. """
     def _validate_response(self, result: dict) -> dict:
         """Ensure response has required fields."""
         defaults = {
+            "is_simulation": True,
             "expected_outcome": "Unable to predict",
             "risks": [],
             "impact": "Unknown",
-            "confidence": "N/A"
+            "confidence": "N/A",
+            "projections": []
         }
         
         for key, default in defaults.items():

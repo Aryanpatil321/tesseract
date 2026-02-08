@@ -11,7 +11,7 @@ const DASHBOARD_AFFECTING_MODES: ChatMode[] = [
 // ─── All available modes ────────────────────────────────────────────────────
 const ALL_MODES: ChatMode[] = [
     'guidance', 'competitor', 'weekly-report', 'task-recommendation',
-    'sales-propagation', 'simulation', 'idea-lab', 'execution',
+    'sales', 'simulation', 'idea-lab', 'execution',
 ];
 
 /** Build an empty Record keyed by every ChatMode */
@@ -35,9 +35,11 @@ interface ChatStore {
     isTyping: boolean;
     error: string | null;
     backendOnline: boolean;
+    pendingMessage: string | null;
 
     // ── Actions ──
     setActiveMode: (mode: ChatMode) => void;
+    setPendingMessage: (msg: string | null) => void;
     addMessage: (msg: Message) => void;
     setTyping: (status: boolean) => void;
     clearChat: () => void;
@@ -64,6 +66,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     isTyping: false,
     error: null,
     backendOnline: false,
+    pendingMessage: null,
 
     // ── Mode switching (auto-saves before switching) ────────────────────────
     setActiveMode: (mode) => {
@@ -73,6 +76,8 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         }
         set({ activeMode: mode });
     },
+
+    setPendingMessage: (msg) => set({ pendingMessage: msg }),
 
     addMessage: (msg) => set((state) => {
         const mode = state.activeMode;

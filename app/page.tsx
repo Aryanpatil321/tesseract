@@ -120,10 +120,7 @@ export default function LandingPage() {
                                 Start Project <ArrowUpRight className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
                             </button>
 
-                            <div className="group cursor-pointer inline-flex items-center gap-4 bg-white/5 backdrop-blur-3xl p-2.5 pr-6 rounded-full border border-white/10 hover:border-white/20 transition-all shadow-xl">
-                                <div className="w-10 h-10 rounded-full bg-[#9167FF] flex items-center justify-center font-black text-sm ring-4 ring-white/5 shadow-inner">D</div>
-                                <span className="text-[15px] font-bold text-white/90">David</span>
-                            </div>
+                            
                         </motion.div>
                     </div>
 

@@ -18,6 +18,7 @@ export interface ModeRequest {
 }
 
 export interface IdeationResponse {
+    is_analysis?: boolean;
     feasibility: string;
     risks: string[];
     cost_estimate: string;
@@ -51,13 +52,16 @@ export interface TaskItem {
 
 export interface TaskResponse {
     tasks: TaskItem[];
+    advice?: string;
 }
 
 export interface SimulationResponse {
+    is_simulation?: boolean;
     expected_outcome: string;
     risks: string[];
     impact: string;
     confidence: string;
+    projections?: { label: string; amount: number }[];
 }
 
 export interface GuidanceResponse {
@@ -147,7 +151,7 @@ const MODE_MAP: Record<ChatMode, string> = {
     'competitor': 'competitor',
     'weekly-report': 'weekly',
     'task-recommendation': 'task',
-    'sales-propagation': 'sales-propagation',
+    'sales': 'sales',
     'simulation': 'simulation',
     'idea-lab': 'ideation',
     'execution': 'task',
@@ -161,19 +165,19 @@ function buildPayload(frontendMode: ChatMode, userInput: string): ModeRequest {
         case 'guidance':
             return { question: userInput };
         case 'competitor':
-            return { competitor: userInput };
+            return { competitor: userInput, question: userInput };
         case 'weekly-report':
             return {};
         case 'task-recommendation':
-            return {};
-        case 'sales-propagation':
+            return { question: userInput };
+        case 'sales':
             return { question: userInput };
         case 'simulation':
             return { scenario: userInput };
         case 'idea-lab':
             return { idea: userInput };
         case 'execution':
-            return {};
+            return { question: userInput };
         default:
             return { question: userInput };
     }
@@ -191,12 +195,12 @@ function formatResponse(mode: ChatMode, data: Record<string, unknown>): string {
             return formatWeekly(data as unknown as WeeklyResponse);
         case 'task':
             return formatTasks(data as unknown as TaskResponse);
+        case 'sales':
+            return formatSales(data as unknown as GuidanceResponse);
         case 'simulation':
             return formatSimulation(data as unknown as SimulationResponse);
         case 'ideation':
             return formatIdeation(data as unknown as IdeationResponse);
-        case 'sales-propagation':
-            return formatSales(data as any);
         default:
             return data.raw_response as string || JSON.stringify(data, null, 2);
     }
@@ -230,9 +234,13 @@ function formatWeekly(d: WeeklyResponse): string {
 }
 
 function formatTasks(d: TaskResponse): string {
-    if (!d.tasks?.length) return 'No new tasks to recommend at this time.';
-    return `Generated ${d.tasks.length} tasks:\n\n` +
+    if (!d.tasks?.length) {
+        return d.advice || 'No new tasks to recommend at this time.';
+    }
+    let msg = d.advice ? `**Analysis**\n${d.advice}\n\n` : '';
+    msg += `Generated ${d.tasks.length} tasks:\n\n` +
         d.tasks.map((t, i) => `${i + 1}. [${t.priority?.toUpperCase()}] ${t.title}\n   ${t.description}`).join('\n\n');
+    return msg;
 }
 
 function formatSimulation(d: SimulationResponse): string {
@@ -244,34 +252,24 @@ function formatSimulation(d: SimulationResponse): string {
 }
 
 function formatIdeation(d: IdeationResponse): string {
-    let msg = `Feasibility: ${d.feasibility || 'N/A'}`;
-    if (d.cost_estimate) msg += `\nEstimated Cost: ${d.cost_estimate}`;
-    if (d.timeline) msg += `\nTimeline: ${d.timeline}`;
-    if (d.risks?.length) msg += `\n\nRisks:\n${d.risks.map(r => `⚠ ${r}`).join('\n')}`;
-    if (d.recommendations?.length) msg += `\n\nRecommendations:\n${d.recommendations.map(s => `• ${s}`).join('\n')}`;
+    if (d.is_analysis === false) {
+        return d.feasibility;
+    }
+    let msg = `**Feasibility Analysis**\n${d.feasibility || 'N/A'}`;
+    if (d.cost_estimate) msg += `\n\n**Estimated Cost**\n${d.cost_estimate}`;
+    if (d.timeline) msg += `\n\n**Timeline**\n${d.timeline}`;
+    if (d.risks?.length) msg += `\n\n**Risks**\n${d.risks.map(r => `⚠ ${r}`).join('\n')}`;
+    if (d.recommendations?.length) msg += `\n\n**Recommendations**\n${d.recommendations.map(s => `• ${s}`).join('\n')}`;
     return msg;
 }
 
-function formatSales(d: any): string {
-    let msg = d.strategy_overview || '';
-    if (d.target_segments?.length) {
-        msg += `\n\n**Target Customer Profile (ICP):**\n` +
-            d.target_segments.map((s: any) => `• **${s.name}**: ${s.value_prop} (Pains: ${s.pain_points?.join(', ')})`).join('\n');
-    }
-    if (d.outreach_channels?.length) {
-        msg += `\n\n**Top Sales Channels:**\n${d.outreach_channels.map((c: string) => `• ${c}`).join('\n')}`;
-    }
-    if (d.objection_handling?.length) {
-        msg += `\n\n**Objection Handling:**\n` +
-            d.objection_handling.map((o: any) => `• *"${o.objection}"* → ${o.response}`).join('\n');
-    }
-    if (d.closing_tactics?.length) {
-        msg += `\n\n**Closing Tactics:**\n${d.closing_tactics.map((t: string) => `• ${t}`).join('\n')}`;
-    }
-    if (d.sample_script) {
-        msg += `\n\n**Sample Outreach Script:**\n\`\`\`\n${d.sample_script}\n\`\`\``;
-    }
-    return msg;
+function formatSales(d: GuidanceResponse): string {
+    let msg = '';
+    if (d.advice) msg += `**Sales Strategy**\n\n${d.advice}`;
+    if (d.reasoning) msg += `\n\n**Analysis**\n${d.reasoning}`;
+    if (d.next_steps?.length) msg += `\n\n**Next Steps**\n${d.next_steps.map(s => `• ${s}`).join('\n')}`;
+    if (d.considerations?.length) msg += `\n\n**Considerations**\n${d.considerations.map(c => `• ${c}`).join('\n')}`;
+    return msg || 'No sales insights available at this time.';
 }
 
 // ─── Exported API methods ───────────────────────────────────────────────────
@@ -417,12 +415,4 @@ export const brainApi = {
         api.post<{ status: string; issues_found: number; metrics_rows: number; state_synced: boolean }>(
             '/supabase/process', {}, { timeout: 120000 }
         ),
-
-    /** Batch execute emails and calendar follow-ups from a meeting */
-    executeMeetingBatch: (actions: { emails: any[]; calendar: any[] }) =>
-        api.post<{ status: string; results: any }>('/meeting/execute-batch', actions),
-
-    /** Sync strategic insights from a meeting to the Company Brain */
-    syncMeetingToState: (insights: any) =>
-        api.post<{ status: string; updates: any }>('/meeting/sync-state', insights),
 };

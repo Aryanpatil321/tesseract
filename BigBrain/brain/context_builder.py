@@ -31,7 +31,22 @@ def build_ideation_context(state: dict, input_data: dict) -> dict:
     return context
 
 
-from storage.supabase_client import get_latest_weekly_report
+
+from storage.supabase_client import get_latest_weekly_report, get_metrics_rows
+
+def build_sales_context(state: dict, input_data: dict) -> dict:
+    """Build context for sales mode with full metrics access."""
+    # Fetch all metrics from Supabase
+    metrics_rows = get_metrics_rows()
+    
+    return {
+        "company_summary": state.get("company_summary", ""),
+        "goals": state.get("goals", []),
+        "metrics_rows": metrics_rows,
+        "metrics_summary": state.get("metrics_summary", ""),
+        "question": input_data.get("question", ""),
+    }
+
 
 def build_strategy_context(state: dict) -> dict:
     """Build context for strategy/weekly mode."""
@@ -108,21 +123,15 @@ def build_competitor_context(state: dict, input_data: dict) -> dict:
     }
 
 
-def build_task_context(state: dict) -> dict:
+def build_task_context(state: dict, input_data: dict = None) -> dict:
     """Build context for task generation mode."""
-    return {
+    context = {
         "decisions": state.get("decisions", []),
         "existing_tasks": state.get("tasks", []),
         "goals": state.get("goals", []),
     }
-
-
-def build_sales_context(state: dict, input_data: dict) -> dict:
-    """Build context for sales and lead generation mode."""
-    return {
-        "company_summary": state.get("company_summary", ""),
-        "goals": state.get("goals", []),
-        "metrics_summary": state.get("metrics_summary", ""),
-        "products": state.get("decisions", []), # Use decisions as product context
-        "query": input_data.get("question", input_data.get("idea", "")),
-    }
+    
+    if input_data:
+        context["question"] = input_data.get("question", "")
+        
+    return context

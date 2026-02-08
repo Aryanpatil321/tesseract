@@ -22,7 +22,7 @@ export function AlertCard({ alert }: { alert: Alert }) {
     return (
         <div
             onClick={() => setActiveModal(`alert-${alert.id}`)}
-            className="p-4 rounded-2xl bg-muted/50 border border-border hover:bg-muted transition-colors cursor-pointer group"
+            className="p-4 rounded-2xl bg-muted/50 border border-border hover:bg-muted transition-colors cursor-pointer group transform-gpu backface-hidden"
         >
             <div className="flex gap-3">
                 <div className={cn("w-8 h-8 rounded-lg shrink-0 flex items-center justify-center", getSeverityStyles())}>
@@ -33,11 +33,11 @@ export function AlertCard({ alert }: { alert: Alert }) {
                         <p className="text-sm font-bold truncate group-hover:text-primary transition-colors">{alert.title}</p>
                         <span className="text-[10px] text-text-secondary uppercase whitespace-nowrap ml-2">{alert.timestamp}</span>
                     </div>
-                    <p className="text-xs text-text-secondary line-clamp-1 leading-relaxed">
+                    <p className="text-xs text-text-secondary truncate leading-relaxed">
                         {alert.description}
                     </p>
                     {alert.reason && (
-                        <p className="text-[11px] text-yellow-400/70 line-clamp-1 mt-0.5 leading-relaxed">
+                        <p className="text-[11px] text-yellow-400/70 truncate mt-0.5 leading-relaxed">
                             Why: {alert.reason}
                         </p>
                     )}

@@ -91,7 +91,7 @@ class SettingsUpdate(BaseModel):
 
 
 # Valid modes
-VALID_MODES = ["ideation", "monitor", "weekly", "task", "simulation", "guidance", "competitor", "sales-propagation"]
+VALID_MODES = ["ideation", "monitor", "weekly", "task", "simulation", "guidance", "competitor", "sales"]
 
 
 # ─── JSON file helpers ───────────────────────────────────────────────────────
@@ -450,70 +450,6 @@ async def trigger_schedule_meeting(request: MeetingRequest) -> dict:
     """Generate a meeting invite."""
     from tools.automation import generated_meeting_invite
     return generated_meeting_invite(request.title, request.start_time, request.duration_minutes, request.attendees)
-
-
-@router.post("/meeting/execute-batch")
-async def execute_meeting_actions(actions: dict) -> dict:
-    """Batch execute emails and calendar events from a meeting analysis."""
-    from tools.automation import send_email, generated_meeting_invite
-    
-    results = {"emails": [], "calendar": []}
-    
-    for email in actions.get("emails", []):
-        res = send_email(email["to"], email["subject"], email["body"])
-        results["emails"].append(res)
-        
-    for event in actions.get("calendar", []):
-        res = generated_meeting_invite(event["title"], event["start_time"], event.get("duration_minutes", 60), event.get("attendees", []))
-        results["calendar"].append(res)
-        
-    return {"status": "batch_completed", "results": results}
-
-
-@router.post("/meeting/sync-state")
-async def sync_meeting_to_state(insights: dict) -> dict:
-    """Sync meeting strategy insights to the company state."""
-    state = load_state()
-    
-    # 1. Update Company Summary
-    if insights.get("summary_update"):
-        existing = state.get("company_summary", "")
-        state["company_summary"] = (existing + "\n\n[Meeting Insight " + datetime.now().strftime("%Y-%m-%d") + "]\n" + insights["summary_update"]).strip()
-        
-    # 2. Add Key Decisions
-    if insights.get("key_decisions"):
-        for dec in insights["key_decisions"]:
-            state.setdefault("decisions", []).append({
-                "id": f"meeting_{uuid.uuid4().hex[:4]}",
-                "title": dec,
-                "description": "Captured from meeting audio",
-                "priority": "medium",
-                "status": "pending",
-                "date": datetime.now().isoformat()
-            })
-            
-    # 3. Add Action Items as Tasks
-    if insights.get("action_items"):
-        for item in insights["action_items"]:
-            state.setdefault("tasks", []).append({
-                "id": f"task_{uuid.uuid4().hex[:4]}",
-                "title": item.get("description", "Untitled Task"),
-                "description": f"Assigned to {item.get('assignee', 'Unassigned')}. Automated from meeting.",
-                "priority": item.get("priority", "medium"),
-                "status": "pending",
-                "date": datetime.now().isoformat()
-            })
-            
-    # 4. Handle Moats/Gaps (Metadata or Summary extension)
-    if insights.get("market_gaps") or insights.get("competitive_moats"):
-        meta = state.setdefault("business_metadata", {})
-        meta.setdefault("market_gaps", []).extend(insights.get("market_gaps", []))
-        meta.setdefault("competitive_moats", []).extend(insights.get("competitive_moats", []))
-
-    save_state(state)
-    save_company_state(state)
-    
-    return {"status": "synced", "updates": insights}
 
 
 # ─── Task Management Endpoints ──────────────────────────────────────────────

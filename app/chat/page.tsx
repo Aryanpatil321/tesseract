@@ -13,9 +13,6 @@ import { WeeklyReportCard } from '@/components/chat/WeeklyReportCard';
 import { MeetingAnalysisCard } from '@/components/chat/MeetingAnalysisCard';
 import { SimulationResultCard } from '@/components/chat/SimulationResultCard';
 import { TaskApprovalCard } from '@/components/chat/TaskApprovalCard';
-import { SalesStrategyCard } from '@/components/chat/SalesStrategyCard';
-import { IdeationAnalysisCard } from '@/components/chat/IdeationAnalysisCard';
-import { VoiceRecorder } from '@/components/chat/VoiceRecorder';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -25,7 +22,7 @@ const modes: { id: ChatMode; label: string; icon: React.ReactNode; color: string
     { id: 'competitor', label: 'Competitors', icon: <Target size={16} />, color: 'bg-red-500/10 text-red-500 border-red-500/30', description: 'Competitor analysis' },
     { id: 'weekly-report', label: 'Reports', icon: <TrendingUp size={16} />, color: 'bg-blue-500/10 text-blue-500 border-blue-500/30', description: 'Weekly summaries' },
     { id: 'task-recommendation', label: 'Tasks', icon: <Zap size={16} />, color: 'bg-yellow-500/10 text-yellow-500 border-yellow-500/30', description: 'Action items' },
-    { id: 'sales-propagation', label: 'Sales', icon: <Users size={16} />, color: 'bg-green-500/10 text-green-500 border-green-500/30', description: 'Sales strategy' },
+    { id: 'sales', label: 'Sales', icon: <Users size={16} />, color: 'bg-green-500/10 text-green-500 border-green-500/30', description: 'Sales strategy' },
     { id: 'simulation', label: 'Simulate', icon: <Brain size={16} />, color: 'bg-cyan-500/10 text-cyan-500 border-cyan-500/30', description: 'Scenario simulation' },
     { id: 'idea-lab', label: 'Idea Lab', icon: <Lightbulb size={16} />, color: 'bg-orange-500/10 text-orange-500 border-orange-500/30', description: 'Feasibility analysis' },
 ];
@@ -35,7 +32,7 @@ const MODE_LABELS: Record<ChatMode, { short: string; dot: string }> = {
     'competitor': { short: 'Comp', dot: 'bg-red-500' },
     'weekly-report': { short: 'Report', dot: 'bg-blue-500' },
     'task-recommendation': { short: 'Task', dot: 'bg-yellow-500' },
-    'sales-propagation': { short: 'Sales', dot: 'bg-green-500' },
+    'sales': { short: 'Sales', dot: 'bg-green-500' },
     'simulation': { short: 'Sim', dot: 'bg-cyan-500' },
     'idea-lab': { short: 'Idea', dot: 'bg-orange-500' },
     'execution': { short: 'Exec', dot: 'bg-pink-500' },
@@ -43,10 +40,10 @@ const MODE_LABELS: Record<ChatMode, { short: string; dot: string }> = {
 
 export default function ChatPage() {
     const {
-        activeMode, messagesByMode, history, isTyping, backendOnline,
+        activeMode, messagesByMode, history, isTyping, backendOnline, pendingMessage,
         setActiveMode, sendMessage, checkBackendHealth,
         loadHistory, startNewSession, loadSession, deleteSession, clearChat,
-        uploadFile, resetIntelligence
+        uploadFile, resetIntelligence, setPendingMessage
     } = useChatStore();
 
     const messages = messagesByMode[activeMode] ?? [];
@@ -57,6 +54,7 @@ export default function ChatPage() {
     const [file, setFile] = React.useState<File | null>(null);
     const messagesEndRef = React.useRef<HTMLDivElement>(null);
     const fileInputRef = React.useRef<HTMLInputElement>(null);
+    const processedMessageRef = React.useRef<string | null>(null);
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -68,6 +66,21 @@ export default function ChatPage() {
         checkBackendHealth();
         loadHistory();
     }, [checkBackendHealth, loadHistory]);
+
+    // Handle pending messages (e.g. from Dashboard "Analyze in Chat")
+    React.useEffect(() => {
+        if (pendingMessage) {
+            // Prevent double-sending in Strict Mode or if component remounts
+            if (processedMessageRef.current !== pendingMessage) {
+                processedMessageRef.current = pendingMessage;
+                sendMessage(pendingMessage);
+                setPendingMessage(null);
+            }
+        } else {
+            // Reset ref when message is cleared to allow same message again later
+            processedMessageRef.current = null;
+        }
+    }, [pendingMessage, setPendingMessage, sendMessage]);
 
     const handleSend = async () => {
         if ((!input.trim() && !file) || isTyping) return;
@@ -237,6 +250,104 @@ export default function ChatPage() {
                                             ))}
                                         </div>
                                     )}
+
+                                    {activeMode === 'sales' && (
+                                        <div className="grid grid-cols-2 gap-3 max-w-lg w-full">
+                                            {['How can we improve sales performance?', 'Analyze our sales funnel', 'Suggest pricing optimizations', 'What strategies can reduce churn?'].map((q) => (
+                                                <button
+                                                    key={q}
+                                                    onClick={() => { setInput(q); handleSend(); }}
+                                                    className="text-xs text-left p-3 rounded-xl bg-muted/20 hover:bg-muted/40 border border-white/5 hover:border-green-500/30 transition-all text-text-secondary hover:text-green-400"
+                                                >
+                                                    {q}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {activeMode === 'idea-lab' && (
+                                        <div className="grid grid-cols-2 gap-3 max-w-lg w-full">
+                                            {['Evaluate this app idea', 'Forecast startup costs for a cafe', 'Analyze risks for a SaaS product', 'Feasibility of a subscription box'].map((q) => (
+                                                <button
+                                                    key={q}
+                                                    onClick={() => { setInput(q); handleSend(); }}
+                                                    className="text-xs text-left p-3 rounded-xl bg-muted/20 hover:bg-muted/40 border border-white/5 hover:border-orange-500/30 transition-all text-text-secondary hover:text-orange-400"
+                                                >
+                                                    {q}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {activeMode === 'competitor' && (
+                                        <div className="grid grid-cols-2 gap-3 max-w-lg w-full">
+                                            {['Analyze competitor X', 'Compare pricing models', 'Identify market leaders', 'SWOT analysis of major rival'].map((q) => (
+                                                <button
+                                                    key={q}
+                                                    onClick={() => { setInput(q); handleSend(); }}
+                                                    className="text-xs text-left p-3 rounded-xl bg-muted/20 hover:bg-muted/40 border border-white/5 hover:border-red-500/30 transition-all text-text-secondary hover:text-red-400"
+                                                >
+                                                    {q}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {activeMode === 'weekly-report' && (
+                                        <div className="grid grid-cols-2 gap-3 max-w-lg w-full">
+                                            {['Generate this week\'s summary', 'Highlight key achievements', 'List pending concerns', 'Draft executive overview'].map((q) => (
+                                                <button
+                                                    key={q}
+                                                    onClick={() => { setInput(q); handleSend(); }}
+                                                    className="text-xs text-left p-3 rounded-xl bg-muted/20 hover:bg-muted/40 border border-white/5 hover:border-blue-500/30 transition-all text-text-secondary hover:text-blue-400"
+                                                >
+                                                    {q}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {activeMode === 'task-recommendation' && (
+                                        <div className="grid grid-cols-2 gap-3 max-w-lg w-full">
+                                            {['Suggest tasks for today', 'Prioritize my backlog', 'Identify blockers', 'Draft follow-up emails'].map((q) => (
+                                                <button
+                                                    key={q}
+                                                    onClick={() => { setInput(q); handleSend(); }}
+                                                    className="text-xs text-left p-3 rounded-xl bg-muted/20 hover:bg-muted/40 border border-white/5 hover:border-yellow-500/30 transition-all text-text-secondary hover:text-yellow-400"
+                                                >
+                                                    {q}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {activeMode === 'simulation' && (
+                                        <div className="grid grid-cols-2 gap-3 max-w-lg w-full">
+                                            {['Simulate a 10% price increase', 'Scenario: Competitor lowers prices', 'Impact of hiring 5 new sales reps', 'What if churn doubles?'].map((q) => (
+                                                <button
+                                                    key={q}
+                                                    onClick={() => { setInput(q); handleSend(); }}
+                                                    className="text-xs text-left p-3 rounded-xl bg-muted/20 hover:bg-muted/40 border border-white/5 hover:border-cyan-500/30 transition-all text-text-secondary hover:text-cyan-400"
+                                                >
+                                                    {q}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {activeMode === 'execution' && (
+                                        <div className="grid grid-cols-2 gap-3 max-w-lg w-full">
+                                            {['Execute pending tasks', 'Run daily standup', 'Send approved emails', 'Update project status'].map((q) => (
+                                                <button
+                                                    key={q}
+                                                    onClick={() => { setInput(q); handleSend(); }}
+                                                    className="text-xs text-left p-3 rounded-xl bg-muted/20 hover:bg-muted/40 border border-white/5 hover:border-pink-500/30 transition-all text-text-secondary hover:text-pink-400"
+                                                >
+                                                    {q}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             )}
 
@@ -291,29 +402,19 @@ export default function ChatPage() {
                                             </div>
                                         )}
 
-                                        {msg.role === 'assistant' && msg.mode === 'simulation' && msg.metadata && (
-                                            <div className="mt-3 w-full max-w-2xl text-left">
+                                        {msg.role === 'assistant' && msg.mode === 'simulation' && msg.metadata && msg.metadata.is_simulation !== false && (
+                                            <div className="mt-3">
                                                 <SimulationResultCard
                                                     result={{
-                                                        scenario: msg.metadata.scenario || 'Scenario Analysis',
+                                                        scenario: msg.metadata.expected_outcome ? 'Scenario Analysis' : 'Simulation',
                                                         outcome: msg.metadata.expected_outcome || 'Analysis Complete',
-                                                        riskScore: msg.metadata.impact === 'High' ? 8 : (msg.metadata.impact === 'Medium' ? 5 : 2),
-                                                        confidence: msg.metadata.confidence,
-                                                        projections: msg.metadata.projections || [],
+                                                        riskScore: msg.metadata.confidence ? (parseInt(msg.metadata.confidence) / 10 || 5) : 3,
+                                                        projections: msg.metadata.projections?.map((p: any) => ({
+                                                            label: p.label,
+                                                            value: p.amount,
+                                                        })) || [],
                                                     }}
                                                 />
-                                            </div>
-                                        )}
-
-                                        {msg.role === 'assistant' && msg.mode === 'sales-propagation' && msg.metadata && (
-                                            <div className="mt-3 w-full max-w-2xl text-left">
-                                                <SalesStrategyCard data={msg.metadata} />
-                                            </div>
-                                        )}
-
-                                        {msg.role === 'assistant' && msg.mode === 'idea-lab' && msg.metadata && (
-                                            <div className="mt-3 w-full max-w-2xl text-left">
-                                                <IdeationAnalysisCard data={msg.metadata} />
                                             </div>
                                         )}
 
@@ -324,7 +425,7 @@ export default function ChatPage() {
                                                     title={msg.metadata.tasks[0].title || 'Recommended Task'}
                                                     taskId={msg.metadata.tasks[0].id}
                                                     details={{
-                                                        to: 'team@company.com',
+                                                        to: msg.metadata.tasks[0].recipient || 'team@company.com',
                                                         subject: msg.metadata.tasks[0].title || 'Action Required',
                                                         body: msg.metadata.tasks[0].description || 'Please review.',
                                                     }}
@@ -395,11 +496,6 @@ export default function ChatPage() {
                                 >
                                     <Paperclip size={20} />
                                 </button>
-
-                                <VoiceRecorder
-                                    onRecordingComplete={(file) => uploadFile(file)}
-                                    isTyping={isTyping}
-                                />
 
                                 <textarea
                                     value={input}

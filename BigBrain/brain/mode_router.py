@@ -8,6 +8,7 @@ from .context_builder import (
     build_guidance_context,
     build_competitor_context,
     build_task_context,
+    build_task_context,
     build_monitor_context,
     build_sales_context
 )
@@ -35,14 +36,14 @@ def handle_mode(mode: str, input_data: dict, state: dict) -> dict:
     elif mode == "weekly":
         return run_weekly_mode(llm, state)
     elif mode == "task":
-        return run_task_mode(llm, state)
+        return run_task_mode(llm, state, input_data)
     elif mode == "simulation":
         return run_simulation_mode(llm, state, input_data)
     elif mode == "guidance":
         return run_guidance_mode(llm, state, input_data)
     elif mode == "competitor":
         return run_competitor_mode(llm, state, input_data)
-    elif mode == "sales-propagation":
+    elif mode == "sales":
         return run_sales_mode(llm, state, input_data)
     else:
         return {"error": f"Unknown mode: {mode}"}
@@ -72,10 +73,10 @@ def run_weekly_mode(llm: LLMClient, state: dict) -> dict:
     return agent.execute_weekly(context)
 
 
-def run_task_mode(llm: LLMClient, state: dict) -> dict:
+def run_task_mode(llm: LLMClient, state: dict, input_data: dict) -> dict:
     """Run task mode to generate tasks from decisions."""
     from agents import TaskAgent
-    context = build_task_context(state)
+    context = build_task_context(state, input_data)
     agent = TaskAgent(llm)
     return agent.execute(context)
 
@@ -101,12 +102,14 @@ def run_competitor_mode(llm: LLMClient, state: dict, input_data: dict) -> dict:
     from agents import StrategyAgent
     context = build_competitor_context(state, input_data)
     agent = StrategyAgent(llm)
+    agent = StrategyAgent(llm)
     return agent.execute_competitor(context)
 
 
 def run_sales_mode(llm: LLMClient, state: dict, input_data: dict) -> dict:
-    """Run sales mode for strategy and lead generation."""
-    from agents import SalesAgent
+    """Run sales mode for revenue strategy."""
+    from agents.sales_agent import SalesAgent
     context = build_sales_context(state, input_data)
     agent = SalesAgent(llm)
     return agent.execute(context)
+

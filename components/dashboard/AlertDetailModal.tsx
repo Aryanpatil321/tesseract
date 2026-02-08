@@ -12,7 +12,7 @@ export function AlertDetailModal({ alertId }: { alertId: string }) {
     const { activeModal, setActiveModal } = useUIStore();
     const alert = useDashboardStore(state => state.alerts.find(a => `alert-${a.id}` === alertId));
     const router = useRouter();
-    const setActiveMode = useChatStore(state => state.setActiveMode);
+    const { setActiveMode, setPendingMessage } = useChatStore();
 
     if (!alert) return null;
 
@@ -20,6 +20,7 @@ export function AlertDetailModal({ alertId }: { alertId: string }) {
         setActiveModal(null);
         const mode = alert.category === 'Competitor' ? 'competitor' : 'guidance';
         setActiveMode(mode as ChatMode);
+        setPendingMessage(`Analyze this alert: "${alert.title}". ${alert.description}`);
         router.push('/chat');
     };
 

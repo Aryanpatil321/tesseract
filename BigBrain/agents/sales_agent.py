@@ -1,47 +1,36 @@
-"""Sales Agent - focuses on lead generation and sales strategy."""
+"""Sales Agent - provides data-driven sales strategy and advice."""
 from typing import Any
-import uuid
+import json
 
 from brain.llm_client import LLMClient
 
 
 class SalesAgent:
-    """Agent for generating sales strategies and identifying target prospects."""
+    """Agent for providing sales guidance based on metrics and company state."""
     
-    SYSTEM_PROMPT = """You are an expert sales strategist and growth hacker specializing in the INDIAN MARKET.
-Your role is to analyze a company's context and generate a high-impact sales propagation strategy tailored to Indian business nuances.
+    SYSTEM_PROMPT = """You are an expert Sales Director and Revenue Strategist.
+
+Your goal is to helpful and relevant.
+1. If the user asks a specific question about the data (e.g., "What was revenue in 2024?"), ANSWER IT DIRECTLY using the provided metrics.
+2. If the user asks for strategy/advice (e.g., "How to improve?"), provide actionable recommendations.
+3. If the user asks a general concept question (e.g. "What is sales?"), define it clearly.
 
 You MUST respond with a valid JSON object in this exact format:
 {
-    "strategy_overview": "High-level sales approach (Focus on Indian market dynamics)",
-    "target_segments": [
-        {"name": "Segment Name", "pain_points": ["p1", "p2"], "value_prop": "Why they need us"}
-    ],
-    "leads": [
-        {"company": "Sample Indian Company or Persona", "role": "Decision Maker", "angle": "Hook for outreach"}
-    ],
-    "outreach_channels": ["WhatsApp", "LinkedIn", "Direct Calls", "Email"],
-    "sample_script": "A short, compelling outreach script (Use professional yet warm Indian business tone)",
-    "estimated_roi": "Percentage or range in INR context (e.g., '₹5L-10L growth' or '25% boost')",
-    "objection_handling": [
-        {"objection": "Common Indian market objection (e.g. 'Too expensive', 'Need to check with boss')", "response": "Counter-argument"}
-    ],
-    "closing_tactics": ["Tactic 1 (e.g. Festival offer, Pilot run)", "Tactic 2"]
+    "advice": "The direct answer to the user's question, OR your strategic advice.",
+    "reasoning": "Context, data citations from the metrics, or explanation of your answer.",
+    "next_steps": ["step1", "step2"],
+    "considerations": ["point1", "point2"]
 }
 
-Think about:
-- Indian Ideal Customer Profile (ICP)
-- Regional preferences (WhatsApp is crucial in India)
-- Budget-conscious yet value-driven mindset of Indian SMEs/Enterprises
-- Cultural nuances in outreach (professional but relationship-oriented)
-
-Respond ONLY with the JSON object, no additional text."""
+If the question is simple/factual, you can leave 'next_steps' and 'considerations' empty or minimal.
+Respond ONLY with the JSON object."""
     
     def __init__(self, llm: LLMClient):
         self.llm = llm
     
     def execute(self, context: dict) -> dict:
-        """Execute sales strategy generation."""
+        """Execute sales guidance generation."""
         user_prompt = self._build_prompt(context)
         result = self.llm.call(self.SYSTEM_PROMPT, user_prompt, expect_json=True)
         
@@ -55,29 +44,35 @@ Respond ONLY with the JSON object, no additional text."""
             parts.append(f"Company Context: {context['company_summary']}")
         
         if context.get("goals"):
-            parts.append(f"Sales/Growth Goals: {', '.join(context['goals'])}")
+            parts.append(f"Strategic Goals: {', '.join(context['goals'])}")
             
-        if context.get("metrics_summary"):
-            parts.append(f"Current Performance: {context['metrics_summary']}")
-            
-        if context.get("products"):
-             parts.append(f"Key Offerings: {context['products']}")
-
-        query = context.get("query", "General growth strategy")
-        parts.append(f"\nFocus Area: {query}")
-        parts.append("\nPlease develop a targeted sales propagation strategy and identify potential leads.")
+        # Add Metrics Data
+        if context.get("metrics_rows"):
+            metrics_text = json.dumps(context["metrics_rows"], indent=2)
+            # Truncate if too long (approx check, LLM context limit usually handles ~100 rows fine)
+            if len(metrics_text) > 15000:
+                parts.append(f"Recent Metrics Data (Last 50 records): {json.dumps(context['metrics_rows'][-50:], indent=2)}")
+            else:
+                parts.append(f"Full Metrics Data: {metrics_text}")
+        elif context.get("metrics_summary"):
+            parts.append(f"Metrics Summary: {context['metrics_summary']}")
+        else:
+            parts.append("No specific metrics data available.")
+        
+        question = context.get("question", "How can we improve our sales performance?")
+        parts.append(f"\nUser Question: {question}")
+        
+        parts.append("\nAnswer the User Question defined above based on the context and metrics provided.")
         
         return "\n".join(parts)
     
     def _validate_response(self, result: dict) -> dict:
         """Ensure response has required fields."""
         defaults = {
-            "strategy_overview": "Strategy pending analysis",
-            "target_segments": [],
-            "leads": [],
-            "outreach_channels": ["Direct Outreach"],
-            "sample_script": "Script to be generated",
-            "estimated_roi": "Pending data"
+            "advice": "Unable to provide specific sales advice without more data.",
+            "reasoning": "",
+            "next_steps": [],
+            "considerations": []
         }
         
         for key, default in defaults.items():

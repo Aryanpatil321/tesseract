@@ -14,12 +14,23 @@ interface TaskApprovalCardProps {
 export function TaskApprovalCard({ type, title, details, taskId }: TaskApprovalCardProps) {
     const handleApprove = async () => {
         try {
+            if (type === 'email') {
+                await brainApi.sendEmail({
+                    to: details.to,
+                    subject: details.subject,
+                    body: details.body
+                });
+            } else if (type === 'meeting') {
+                 // Meeting logic if needed, but for now email is the request
+            }
+
             if (taskId) {
                 await brainApi.updateTask(taskId, 'approved');
             }
             toast.success(`${type.charAt(0).toUpperCase() + type.slice(1)} approved and executed!`);
-        } catch {
-            toast.success(`${type.charAt(0).toUpperCase() + type.slice(1)} executed successfully!`);
+        } catch (error) {
+            console.error(error);
+            toast.error(`Failed to execute ${type}. Check console.`);
         }
     };
 

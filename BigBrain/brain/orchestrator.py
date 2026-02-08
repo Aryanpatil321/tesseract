@@ -81,8 +81,8 @@ def _should_update_state(mode: str, result: dict) -> bool:
     if mode == "ideation":
         return False
     
-    # Task and Sales modes update state with new items
-    if mode in ["task", "sales-propagation"]:
+    # Task mode always updates
+    if mode == "task":
         return True
     
     # Monitor/weekly modes update if issues or metrics found
@@ -101,10 +101,6 @@ def _update_state_from_result(state: dict, mode: str, result: dict) -> None:
             if isinstance(task, dict) and task.get("id") not in existing_ids:
                 state.setdefault("tasks", []).append(task)
     
-    if mode == "sales-propagation" and result.get("leads"):
-        # Log leads in state if needed
-        state.setdefault("sales_leads", []).extend(result["leads"])
-
     if result.get("issues"):
         state.setdefault("issues", []).extend(result["issues"])
     
@@ -123,8 +119,6 @@ def _summarize_result(result: dict) -> str:
         parts.append(f"Feasibility: {result['feasibility'][:50]}...")
     if "tasks" in result:
         parts.append(f"Tasks: {len(result['tasks'])}")
-    if "leads" in result:
-        parts.append(f"Leads/Prospects: {len(result['leads'])}")
     if "issues" in result:
         parts.append(f"Issues: {len(result['issues'])}")
     if "decisions" in result:

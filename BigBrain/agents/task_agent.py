@@ -16,13 +16,54 @@ class TaskAgent:
     
     def execute(self, context: dict) -> dict:
         """
-        Create tasks from decisions.
-        Uses state.decisions to generate tasks.
+        Create tasks from decisions OR from user request.
         """
         decisions = context.get("decisions", [])
         existing_tasks = context.get("existing_tasks", [])
         goals = context.get("goals", [])
+        question = context.get("question")
         
+        # ─── CASE 1: User asked a direct question (Advisory/Meeting Mode) ───
+        if question:
+            system_prompt = """You are an expert executive assistant and task manager.
+The user is asking for assistance, likely creating a task, sending an email, or scheduling a meeting.
+
+If the user wants to SCHEDULE A MEETING or SEND AN EMAIL:
+- Extract the recipient (email), subject/topic, and time/body.
+- Create a task representing the email draft.
+- Put the recipient email in the 'recipient' field.
+- Use 'title' for the email Subject.
+- Use 'description' for the email Body (include the time/details).
+
+If the user just wants GENERAL TASKS:
+- Suggest relevant tasks based on the query.
+
+Respond ONLY with valid JSON in this format:
+{
+  "tasks": [
+    {
+      "id": "suggested_1",
+      "title": "...",
+      "description": "...",
+      "priority": "low|medium|high",
+      "status": "pending",
+      "recipient": "user@example.com",
+      "estimated_hours": 1
+    }
+  ],
+  "advice": "Optional text explanation"
+}"""
+
+            user_prompt = f"""User Request: "{question}"
+
+Company Goals: {json.dumps(goals)}
+
+Generate actionable task/email draft."""
+            
+            result = self.llm.call(system_prompt, user_prompt)
+            return self._validate_response(result)
+
+        # ─── CASE 2: Background Mode (Decisions -> Tasks) ───
         if not decisions:
             return {"tasks": []}
         
@@ -87,37 +128,30 @@ Create actionable tasks for each decision."""
 
     
     def analyze_meeting(self, transcript: str, context: dict = None) -> dict:
-        """Analyze meeting transcript for actions, summaries, and strategic updates."""
+        """Analyze meeting transcript for actions and summaries."""
         system_prompt = """You are an expert executive assistant and project manager.
-Analyze the provided meeting transcript and extract actionable intelligence.
+Analyze the provided meeting transcript.
 
 Output a structured JSON response with:
 1. "summary": Concise meeting summary.
 2. "action_items": List of actionable tasks.
-3. "email_drafts": List of emails that need to be sent (must have email, subject, body).
+3. "email_drafts": List of emails that need to be sent based on the meeting.
 4. "calendar_events": List of follow-up meetings mentioned.
-5. "strategy_insights": Strategic updates for the Company Brain (e.g., new market gaps, moats, or major decisions discovered).
 
 Respond ONLY with valid JSON:
 {
   "summary": "...",
   "action_items": [{"description": "...", "assignee": "...", "priority": "high|medium|low"}],
   "email_drafts": [{"to": "...", "subject": "...", "body": "..."}],
-  "calendar_events": [{"title": "...", "start_time": "YYYY-MM-DDTHH:MM:SS", "duration_minutes": 60, "attendees": ["..."]}],
-  "strategy_insights": {
-    "market_gaps": ["gap1"],
-    "competitive_moats": ["moat1"],
-    "key_decisions": ["decision1"],
-    "summary_update": "A paragraph summarizing new company context from this meeting"
-  }
+  "calendar_events": [{"title": "...", "start_time": "YYYY-MM-DDTHH:MM:SS", "duration_minutes": 60, "attendees": ["..."]}]
 }"""
 
         user_prompt = f"""Meeting Transcript:
 {transcript}
 
-Company Context: {json.dumps(context) if context else 'Starting from scratch'}
+Context: {json.dumps(context) if context else 'None'}
 
-Extract all actionable items and strategic updates. Ensure email drafts are professional and calendar events have realistic timestamps if none specified (default to next business day)."""
+Extract actionable intelligence."""
 
         result = self.llm.call(system_prompt, user_prompt)
         
